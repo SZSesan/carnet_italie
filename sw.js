@@ -1,4 +1,4 @@
-const CACHE = 'italia-pwa-v4';
+const CACHE = 'italia-pwa-v5';
 const ASSETS = [
   './index.html',
   './manifest.webmanifest',
@@ -10,10 +10,11 @@ const ASSETS = [
     'base.css',
     'carnet.css',
     'guide.js',
+    'lectures.js',
     'outils.js',
     'carnet.js',
     'carte.js',
-  ].map((x) => './' + x + '?v=4'),
+  ].map((x) => './' + x + '?v=5'),
 ];
 self.addEventListener('install', (event) =>
   event.waitUntil(
@@ -30,7 +31,7 @@ self.addEventListener('activate', (event) =>
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      await Promise.all(keys.filter((k) => /^italia-pwa-v[0-3]$/.test(k)).map((k) => caches.delete(k)));
+      await Promise.all(keys.filter((k) => /^italia-pwa-v[0-4]$/.test(k)).map((k) => caches.delete(k)));
       await self.clients.claim();
     })(),
   ),

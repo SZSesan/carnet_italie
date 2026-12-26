@@ -66,6 +66,7 @@ const finder = (city) => ({
   cat: 'all',
   q: '',
   order: 'default',
+  guide: '',
   shop: '',
   vegan: false,
   favorite: false,
@@ -216,6 +217,13 @@ function setDay(i) {
   state.search = finder(dayCity(i));
   state.mode = plan[i].mode;
 }
+const guidePaths = { gv: 'generation-voyage', pf: 'petit-fute', both: 'deux-guides' };
+function setFragment(path) {
+  if (location.hash === '#' + path) return;
+  try {
+    history.replaceState(null, '', '#' + path);
+  } catch {}
+}
 function nav(view, reset = true) {
   if (!Object.hasOwn(labels, view)) return;
   if (modal.open) dismiss();
@@ -233,10 +241,7 @@ function nav(view, reset = true) {
   $$('.page').forEach((el) => el.classList.toggle('active', el.id === 'page-' + view));
   $$('.nav-btn').forEach((el) => el.classList.toggle('active', el.dataset.view === view));
   $('#currentCrumb').textContent = labels[view];
-  if (location.hash !== '#' + view)
-    try {
-      history.replaceState(null, '', '#' + view);
-    } catch {}
+  if (view !== 'explore') setFragment(view);
   refresh();
   window.scrollTo(0, 0);
 }
@@ -498,6 +503,7 @@ function pickResults() {
    <div class="meta">${esc(p.city)} · ${esc(p.zone)} ${rating(p)}</div>
    <strong>${CATS[p.cat][1]} ${esc(p.name)}</strong>
    <p>${esc(p.desc)}</p>
+   ${quickReads(p.id)}
    ${p.hours ? `<small>${esc(p.hours)}</small>` : ''}
    ${count ? `<small class="present">Au programme × ${count}</small>` : ''}
    </div><button class="square" data-action="pick-one" aria-label="${key ? 'Choisir' : 'Ajouter'} ${esc(p.name)}" data-id="${p.id}">${key ? '→' : '＋'}</button></div>`;
@@ -667,6 +673,58 @@ function changeDay(a, i) {
   });
 }
 
+// Les suggestions sur la région restent distinctes des articles qui citent le lieu.
+const guideData = typeof VISIT_GUIDES === 'undefined' ? null : VISIT_GUIDES;
+const guideIndex = new Map(
+  Object.entries(guideData?.places || {}).map(([id, entry]) => {
+    const resolve = (keys = []) => keys.map((k) => guideData.articles[k]).filter(Boolean);
+    const mentions = resolve(entry.mentions);
+    const publishers = new Set(mentions.map((a) => a.publisher));
+    return [
+      id,
+      {
+        mentions,
+        publishers,
+        related: resolve(entry.related),
+        note: entry.note,
+        search: mentions.map((a) => guideData.publishers[a.publisher]).join(' '),
+      },
+    ];
+  }),
+);
+const bookIcon =
+  '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1ZM12 6v14"/></svg>';
+function inGuide(id, filter) {
+  const found = guideIndex.get(id)?.publishers;
+  if (!found) return false;
+  return filter === 'both' ? found.has('gv') && found.has('pf') : found.has(filter);
+}
+function readingLink(article, compact = false) {
+  const label = esc(guideData.publishers[article.publisher]);
+  const title = esc(article.title);
+  return `<a href="${esc(article.url)}" target="_blank" rel="noopener noreferrer"
+    aria-label="${label} · ${title} (nouvel onglet)">${compact ? label : `<span><b>${label}</b>${title}</span>`}<span aria-hidden="true">↗</span></a>`;
+}
+function quickReads(id) {
+  const articles = guideIndex.get(id)?.mentions;
+  if (!articles?.length) return '';
+  return `<div class="quick-reads">${bookIcon}${articles.map((a) => readingLink(a, true)).join('')}</div>`;
+}
+function placeReads(id) {
+  const data = guideIndex.get(id);
+  if (!data) return '';
+  const group = (title, items, cls) =>
+    items.length
+      ? `<div class="reading-group ${cls}"><h4>${title}</h4>${items.map((a) => readingLink(a)).join('')}</div>`
+      : '';
+  return `<section class="readings" aria-label="Guides et articles">
+    <h3>${bookIcon} Dans les guides</h3>
+    ${data.note ? `<p>${esc(data.note)}</p>` : ''}
+    ${group('Sur ce lieu', data.mentions, 'mentions')}
+    ${group('Sur la ville ou la région', data.related, 'related')}
+  </section>`;
+}
+
 // Catalogue partagé par Explorer, le sélecteur d’étapes et la carte des lieux.
 const rating = (p) =>
   p.rating ? `<span class="star">★ ${p.rating.toFixed(1).replace('.', ',')}</span>` : '';
@@ -678,6 +736,7 @@ function filtered(q) {
     if (hidden.has(p.id) || (q.city !== 'Toutes' && p.city !== q.city) || (q.favorite && !favs.has(p.id)))
       return false;
     if (q.cat !== 'all' && q.cat !== p.cat && !p.tags?.includes(q.cat)) return false;
+    if (q.guide && !inGuide(p.id, q.guide)) return false;
     if ((q.shop && p.shop !== q.shop) || (q.vegan && !(p.vegan || p.bio))) return false;
     const hay = norm(
       [
@@ -686,6 +745,7 @@ function filtered(q) {
         p.zone,
         p.address,
         p.desc,
+        guideIndex.get(p.id)?.search,
         CATS[p.cat][0],
         ...(p.tags || []).map((k) => CATS[k][0]),
         p.local ? 'typique traditionnel' : '',
@@ -731,6 +791,7 @@ function filters(el, q, picking = false) {
    <select aria-label="Trier par" data-f="order">${choices({ default: 'Sélection', rating: 'Mieux notés', abc: 'Nom A – Z', ...(state.gps ? { near: 'Proximité' } : {}) }, q.order)}</select>
   </div>
   <div class="row wrap extras">
+   ${guideData ? `<select class="guide-filter" aria-label="Lieux cités par un guide" data-f="guide">${choices({ '': 'Tous les guides', gv: 'Génération Voyage', pf: 'Petit Futé', both: 'Les deux guides' }, q.guide)}</select>` : ''}
    ${q.cat === 'shopping' ? `<select aria-label="Type de boutique" data-f="shop">${choices(shop, q.shop)}</select>` : ''}
    ${q.cat === 'eat' ? `<label><input type="checkbox" data-f="vegan" ${q.vegan ? 'checked' : ''}> Bio ou végé</label>` : ''}
    <label><input type="checkbox" data-f="favorite" ${q.favorite ? 'checked' : ''}> Mes favoris</label>
@@ -778,6 +839,7 @@ function card(p) {
   <div class="meta">${esc(p.city + ' · ' + p.zone + near)}</div>
   <h3><button data-action="detail" ${id}>${esc(p.name)}</button></h3>
   <p>${esc(p.desc)}</p>
+  ${quickReads(p.id)}
   ${p.hours ? `<small class="hours">${esc(p.hours)}</small>` : ''}
   <div class="card-actions">
    ${act('add', '＋ Parcours', 'primary', id)}${act('detail', 'Fiche', 'outline', id)}${gps(p)}
@@ -793,6 +855,9 @@ function explore() {
 function results() {
   const q = state.search,
     items = filtered(q);
+  // Seuls le guide et la ville figurent dans le lien, jamais la recherche ni les données personnelles.
+  const cityPath = q.city === 'Toutes' ? '' : '/' + norm(q.city);
+  setFragment(q.guide ? 'explore/' + guidePaths[q.guide] + cityPath : 'explore');
   $('#resultsCount').innerHTML =
     `<div class="row"><strong>${plural(items.length, 'résultat')}${q.cat === 'shopping' ? ' · Artisanat' : ''}</strong>${act('catalog-map', 'Voir sur la carte', 'outline')}</div>`;
   $('#placeGrid').innerHTML =
@@ -824,6 +889,7 @@ function detail(id) {
   ${p.tip ? `<p class="tiny-alert">${esc(p.tip)}</p>` : ''}
   ${planned.length ? `<p class="meta">Au programme · ${planned.join(' / ')}</p>` : ''}
   <div class="actions">${act('add', '＋ Ajouter au parcours', 'primary', attrId)} ${act('fav', favs.has(id) ? '♥ Favori' : '♡ Favori', 'outline', attrId)}</div>
+  ${placeReads(id)}
   <h3>Adresse et itinéraire</h3><p>${esc(p.address || p.name)}</p>
   <div class="actions">${gps(p)}
    ${withPoint(p) ? act('goto-map', 'Carte', 'outline', attrId) + act('route-one', 'Itinéraire', 'outline', attrId) : ''}
@@ -1078,7 +1144,14 @@ function startCarnet() {
     if (e.key === 'Escape' && !modal.open) closeSheets();
   });
   const fromHash = () => {
-    const v = location.hash.slice(1);
+    const [v, slug, city] = location.hash.slice(1).split('/');
+    if (v === 'explore' && guideData) {
+      const guide = Object.keys(guidePaths).find((key) => guidePaths[key] === slug);
+      if (guide) {
+        state.search = finder(cities.find((c) => norm(c) === city) || 'Toutes');
+        state.search.guide = guide;
+      } else state.search.guide = '';
+    }
     nav(Object.hasOwn(labels, v) ? v : 'agenda');
   };
   window.addEventListener('hashchange', fromHash);

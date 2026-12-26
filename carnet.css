@@ -1354,3 +1354,132 @@ dialog h2 {
 .rename {
   padding: 5px 0;
 }
+
+/* Fiches et lectures des guides */
+.extras .guide-filter {
+  color: var(--deep);
+  min-height: 38px;
+  max-width: 100%;
+  padding: 8px 7px;
+}
+.guide-filter:has(option:not([value='']):checked) {
+  border-color: var(--sea);
+  background: var(--soft);
+}
+.quick-reads,
+.readings h3 {
+  display: flex;
+  align-items: center;
+  color: var(--sea);
+}
+.quick-reads {
+  gap: 0 12px;
+  flex-wrap: wrap;
+  margin: -2px 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+.quick-reads svg,
+.readings svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.quick-reads a,
+.reading-group a {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 6px;
+  min-height: 32px;
+}
+.quick-reads a:hover,
+.reading-group a:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.quick-reads a:focus-visible,
+.reading-group a:focus-visible {
+  outline: 2px solid var(--rust);
+  outline-offset: 2px;
+}
+.readings {
+  margin: 18px 0;
+  padding: 13px 15px 9px;
+  border-radius: 15px;
+  background: #f0f5ee;
+  color: var(--deep);
+}
+#modalBody .readings h3 {
+  font: normal 22px/1.2 var(--serif);
+  color: var(--deep);
+  margin: 0;
+  gap: 8px;
+}
+.readings svg {
+  width: 21px;
+  height: 21px;
+}
+.readings p {
+  margin: 7px 0;
+  font-size: 13px;
+  line-height: 1.48;
+}
+.reading-group h4 {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sea);
+  margin: 12px 0 1px;
+}
+.reading-group.related h4 {
+  color: #854026;
+}
+.reading-group a {
+  justify-content: space-between;
+  min-height: 52px;
+  font-size: 13px;
+  line-height: 1.36;
+  padding: 7px 0;
+}
+.reading-group a + a {
+  border-top: 1px solid #d5e0d1;
+  border-radius: 0;
+}
+.reading-group b {
+  display: block;
+  font-size: 14px;
+  color: var(--sea);
+  margin-bottom: 1px;
+}
+.reading-group a > span:last-child {
+  display: grid;
+  place-items: center;
+  flex: 0 0 29px;
+  height: 29px;
+  border-radius: 50%;
+  font-size: 17px;
+  background: white;
+  color: var(--sea);
+}
+.reading-group a:hover span:last-child {
+  color: white;
+  background: var(--sea);
+}
+@media (max-width: 525px) {
+  .extras:has([data-f='shop'], [data-f='vegan']) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    justify-items: start;
+  }
+  .extras:has([data-f='shop'], [data-f='vegan']) select {
+    width: 100%;
+    max-width: none;
+  }
+  .extras:has([data-f='shop'], [data-f='vegan']) .text-btn {
+    justify-self: end;
+  }
+}
