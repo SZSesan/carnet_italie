@@ -1,1 +1,56 @@
-const CACHE='italia-pwa-v2';const CORE=['./','./index.html','./manifest.webmanifest','./icons/italia.svg','./offline.html'];self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)));self.skipWaiting();});self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim();});self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==self.location.origin)return;if(r.mode==='navigate'){e.respondWith(fetch(r).then(res=>{if(res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put('./index.html',copy));}return res;}).catch(async()=>await caches.match('./index.html')||await caches.match('./offline.html')));return;}e.respondWith(caches.match(r).then(hit=>hit||fetch(r).then(res=>{if(res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put(r,copy));}return res;})));});
+const CACHE = 'italia-pwa-v4';
+const ASSETS = [
+  './index.html',
+  './manifest.webmanifest',
+  './icons/italia.svg',
+  './offline.html',
+  ...[
+    'vendor/leaflet.js',
+    'vendor/leaflet.css',
+    'base.css',
+    'carnet.css',
+    'guide.js',
+    'outils.js',
+    'carnet.js',
+    'carte.js',
+  ].map((x) => './' + x + '?v=4'),
+];
+self.addEventListener('install', (event) =>
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE);
+      await cache.addAll(
+        ASSETS.map((url) => new Request(new URL(url, self.registration.scope), { cache: 'reload' })),
+      );
+      await self.skipWaiting();
+    })(),
+  ),
+);
+self.addEventListener('activate', (event) =>
+  event.waitUntil(
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(keys.filter((k) => /^italia-pwa-v[0-3]$/.test(k)).map((k) => caches.delete(k)));
+      await self.clients.claim();
+    })(),
+  ),
+);
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET' || !req.url.startsWith(self.registration.scope)) return;
+  event.respondWith(
+    (async () => {
+      const cache = await caches.open(CACHE);
+      if (req.mode === 'navigate') {
+        try {
+          const response = await fetch(req);
+          if (response.ok) return response;
+        } catch {}
+        return (
+          (await cache.match('./index.html')) || (await cache.match('./offline.html')) || Response.error()
+        );
+      }
+      return (await cache.match(req)) || fetch(req);
+    })(),
+  );
+});

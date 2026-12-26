@@ -2,7 +2,7 @@
   "id": "./index.html",
   "name": "Carnet d'Italie · Voyage en famille",
   "short_name": "Italia",
-  "description": "Turin, Milan et Aoste. Carte GPS et favoris.",
+  "description": "Parcours personnalisés et bonnes adresses à Turin, Milan et Aoste.",
   "lang": "fr",
   "start_url": "./index.html",
   "scope": "./",
@@ -23,6 +23,10 @@
     }
   ],
   "shortcuts": [
+    {
+      "name": "Mes parcours",
+      "url": "./index.html#planner"
+    },
     {
       "name": "Carte",
       "url": "./index.html#map"
