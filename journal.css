@@ -149,6 +149,84 @@
   align-items: baseline;
   gap: 12px;
 }
+.remove-visit {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  align-self: flex-start;
+  flex: none;
+  margin-left: auto;
+  min-width: 42px;
+  min-height: 42px;
+  padding: 6px 10px;
+  gap: 7px;
+  background: #fff7f2;
+  color: #983d2b;
+  border: 1px solid #f1dfd5;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.remove-visit svg {
+  width: 18px;
+  height: 18px;
+}
+.remove-visit:hover {
+  background: #ffede3;
+}
+.remove-visit-dialog {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+}
+.remove-visit-dialog p {
+  margin: 0;
+  line-height: 1.5;
+}
+.remove-visit-dialog strong {
+  display: block;
+  color: var(--deep);
+  font: normal 22px/1.2 var(--serif);
+  margin-bottom: 4px;
+}
+.remove-visit-dialog label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 12px;
+  color: var(--deep);
+  background: var(--soft);
+  font-weight: 650;
+  cursor: pointer;
+}
+#removeFromPlan {
+  margin: 0;
+  accent-color: var(--sea);
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+#removeEffect {
+  color: var(--muted);
+  font-size: 13px;
+}
+#removeError {
+  color: #983d2b;
+}
+.remove-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.remove-actions .btn {
+  min-height: 44px;
+  padding-inline: 8px;
+}
+#confirmRemoveVisit {
+  color: white;
+  background: #9e3f2a;
+}
 .entry-head .stop-title {
   font: normal 24px/1.14 var(--serif);
   color: var(--deep);
@@ -456,6 +534,12 @@
   object-fit: contain;
 }
 @media (max-width: 600px) {
+  .remove-visit span {
+    display: none;
+  }
+  .entry-head {
+    gap: 9px;
+  }
   .journal-tabs {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));

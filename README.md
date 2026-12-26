@@ -16,6 +16,8 @@ Cocher une étape du jour enregistre l’heure locale en Italie. Pour une autre 
 
 Dans **Mon journal**, choisir une date ou tout le séjour pour retrouver les visites, y compris les étapes archivées. Utiliser **Modifier** pour corriger l’heure ou le commentaire, prendre une photo, en choisir plusieurs dans la galerie ou en retirer. Valider avec **Enregistrer la visite**. Toucher une miniature pour agrandir la photo.
 
+Pour supprimer une visite dans **Mon journal**, toucher la corbeille à droite de son nom puis **Supprimer**. L’étape repasse dans « À faire » avec son horaire prévu et sa note. Cocher **Retirer aussi l’étape du parcours** pour la retirer complètement. Les autres visites du même lieu, sa fiche et les photos d’origine sont conservées. Le bouton **Annuler** permet de restaurer la visite avec son commentaire et ses photos pendant quelques secondes.
+
 ## Accès aux guides
 
 - [Génération Voyage](https://szsesan.github.io/carnet_italie/#explore/generation-voyage)

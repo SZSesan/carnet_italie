@@ -125,7 +125,12 @@ function renderJournal() {
           <div class="entry-head">
           <span class="entry-hour">${visitTime(s) || '—'}</span>
           <div><button class="stop-title" data-action="detail" data-id="${p.id}">${esc(p.name)}</button>
-          <div class="meta">${esc(p.city === 'Trajet' ? 'Autre lieu' : p.city)}${s.archived || plan[i].archived ? ' · Archivée' : ''}${!s.visitedAt ? ' · Heure à préciser' : ''}</div></div></div>
+          <div class="meta">${esc(p.city === 'Trajet' ? 'Autre lieu' : p.city)}${s.archived || plan[i].archived ? ' · Archivée' : ''}${!s.visitedAt ? ' · Heure à préciser' : ''}</div></div>
+          <button type="button" class="remove-visit" data-action="remove-visit" data-day="${i}" data-uid="${s.uid}"
+            title="Retirer du journal" aria-label="Retirer du journal · ${esc(p.name)} · ${DAYS[i].date} ${visitTime(s)}">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>
+            <span>Retirer du journal</span>
+          </button></div>
           ${s.comment ? '<p class="visit-comment">' + esc(s.comment) + '</p>' : ''}
           ${photoStrip(s, 5)}
           <div class="entry-footer">
@@ -143,6 +148,65 @@ function renderJournal() {
     </div>
     <div class="journal-privacy"><p>Vos souvenirs restent dans ce navigateur. Gardez une copie privée avant de changer d’appareil ou d’effacer les données du site.</p>${act('plan-backup', 'Sauvegarder avec les photos', 'outline')}</div>`;
   renderThumbnails();
+}
+
+function removeVisitDialog(i, key) {
+  const steps = plan[i].steps;
+  const step = steps.find((s) => s.uid === key && s.completed);
+  if (!step) return;
+  const n = step.photoIds?.length || 0;
+  const details = [step.comment && 'son commentaire', n && (n === 1 ? 'sa photo' : 'ses ' + n + ' photos')]
+    .filter(Boolean)
+    .join(' et ');
+  showDialog(
+    'Retirer du journal ?',
+    `
+    <div class="remove-visit-dialog">
+      <div><strong>${esc(BYID[step.id].name)}</strong>
+        <div class="meta">${nameDay(i)}${step.visitedAt ? ' à ' + visitTime(step) : ''} · Étape n° ${steps.indexOf(step) + 1}</div>
+      </div>
+      <p>La visite sera supprimée${details ? ' avec ' + details : ''}.${n ? ' Les photos originales restent sur votre appareil.' : ''}</p>
+      <label><input id="removeFromPlan" type="checkbox" aria-describedby="removeEffect">Retirer aussi l’étape du parcours</label>
+      <p id="removeEffect" aria-live="polite"></p>
+      <p role="alert" id="removeError" hidden></p>
+      <div class="remove-actions">
+        <button class="btn btn-outline" data-action="close">Annuler</button>
+        <button class="btn" type="button" id="confirmRemoveVisit">Supprimer</button>
+      </div>
+    </div>`,
+  );
+  const option = $('#removeFromPlan');
+  const explain = () => {
+    $('#removeEffect').textContent = option.checked
+      ? 'L’étape' +
+        (step.note ? ' et sa note seront retirées' : ' sera retirée') +
+        ' du parcours. La fiche du lieu restera disponible.'
+      : 'L’étape repassera dans « À faire » pour le ' +
+        DAYS[i].date +
+        (plan[i].archived ? '. La journée restera archivée.' : '.');
+  };
+  option.onchange = explain;
+  explain();
+  $('#confirmRemoveVisit').onclick = () => {
+    const index = steps.indexOf(step);
+    if (index < 0 || !step.completed || plan[i].steps !== steps) return;
+    const removeStep = option.checked;
+    if (removeStep) steps.splice(index, 1);
+    else
+      steps[index] = { ...step, completed: false, archived: false, visitedAt: '', comment: '', photoIds: [] };
+    const restore = () => steps.splice(index, removeStep ? 0 : 1, step);
+    if (!persist()) {
+      restore();
+      $('#removeError').textContent =
+        'Suppression impossible. La visite est conservée. Vérifiez le stockage du navigateur.';
+      $('#removeError').hidden = false;
+      return;
+    }
+    dismiss();
+    retirePhotos(step.photoIds);
+    refresh();
+    toast(removeStep ? 'Visite et étape supprimées' : 'Visite retirée du journal', restore);
+  };
 }
 
 // Les fichiers ne quittent pas ce navigateur. Seuls leurs identifiants sont dans le parcours.

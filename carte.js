@@ -206,8 +206,8 @@ function loadLibrary() {
   const css = document.createElement('link'),
     script = document.createElement('script');
   css.rel = 'stylesheet';
-  css.href = './vendor/leaflet.css?v=6';
-  script.src = './vendor/leaflet.js?v=6';
+  css.href = './vendor/leaflet.css?v=7';
+  script.src = './vendor/leaflet.js?v=7';
   const ready = (file) =>
     new Promise((resolve, reject) => {
       file.onload = resolve;

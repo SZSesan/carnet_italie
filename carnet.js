@@ -1042,6 +1042,7 @@ function action(e) {
   }
   if (a === 'detail') return detail(id);
   if (a === 'visit') return visitDialog(i, key, id);
+  if (a === 'remove-visit') return removeVisitDialog(i, key);
   if (a === 'photo') return openPhoto(key, Number(value));
   if (a === 'journal-day') {
     state.journalDay = value;
