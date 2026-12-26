@@ -22,10 +22,13 @@ function km(p) {
   if (k > 45 && !state.gps) return '';
   return k < 1 ? Math.round(k * 1000) + ' m' : k.toFixed(1).replace('.', ',') + ' km';
 }
+function gpsLabel(p) {
+  if (p.address) return p.address;
+  if (Number.isFinite(p.lat) && Number.isFinite(p.lng)) return p.lat + ',' + p.lng;
+  return [p.name, p.city === 'Trajet' ? '' : p.city, 'Italia'].filter(Boolean).join(', ');
+}
 function mapsSearch(p) {
-  return (
-    'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.address || p.name + ', Italy')
-  );
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(gpsLabel(p));
 }
 function googleRoute(ids, mode, fromGPS = false) {
   const pts = ids.map((x) => BYID[x]).filter(Boolean);
@@ -38,22 +41,19 @@ function googleRoute(ids, mode, fromGPS = false) {
       'https://www.google.com/maps/dir/?api=1&origin=' +
       encodeURIComponent(origin) +
       '&destination=' +
-      encodeURIComponent(p.address || p.name) +
+      encodeURIComponent(gpsLabel(p)) +
       '&travelmode=' +
       (mode === 'transit' ? 'transit' : mode === 'driving' ? 'driving' : 'walking')
     );
   }
-  let origin = fromGPS && state.gps ? `${state.gps.lat},${state.gps.lng}` : pts[0].address || pts[0].name;
+  let origin = fromGPS && state.gps ? `${state.gps.lat},${state.gps.lng}` : gpsLabel(pts[0]);
   let last = pts[pts.length - 1];
-  let wp = pts
-    .slice(1, -1)
-    .map((p) => p.address || p.name)
-    .join('|');
+  let wp = pts.slice(1, -1).map(gpsLabel).join('|');
   return (
     'https://www.google.com/maps/dir/?api=1&origin=' +
     encodeURIComponent(origin) +
     '&destination=' +
-    encodeURIComponent(last.address || last.name) +
+    encodeURIComponent(gpsLabel(last)) +
     (wp ? '&waypoints=' + encodeURIComponent(wp) : '') +
     '&travelmode=' +
     (mode === 'transit' ? 'transit' : mode === 'driving' ? 'driving' : 'walking')

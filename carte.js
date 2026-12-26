@@ -125,6 +125,7 @@ function renderMap(rebuild = true, ready = false) {
           `<div class="pad-foot">${navigation(rows)}</div>`
         : rows.map((r) => card(r.p)).join('')
       : empty('Aucun résultat pour cette sélection.');
+    renderThumbnails();
     return;
   }
   const selected = state.single ? BYID[state.single] : null;
@@ -147,7 +148,7 @@ function renderMap(rebuild = true, ready = false) {
   ${active ? `<div class="row"><select id="mapMode" aria-label="Mode de transport">${choices(modes, state.mode)}</select>${act('clear-route', 'Effacer le tracé', 'ghost')}</div>` : ''}
   <div id="routeStatus" role="status">${status}</div>
   ${day ? `<div class="actions">${navigation(rows)}</div>` : selected ? link(googleRoute([selected.id], state.mode, state.origin === 'gps'), 'Navigation GPS', 'primary') : ''}
-  ${day ? `<div class="map-index">${rows.map(({ p, s, j }) => `<button data-action="${withPoint(p) ? 'pin' : 'detail'}" data-id="${p.id}" data-uid="${s.uid}">${marked(s, j)}<span>${esc(p.name)}</span><small>${esc(s.time)}</small></button>`).join('')}</div>` : ''}
+  ${day ? `<div class="map-index">${rows.map(({ p, s, j }) => `<button data-action="${withPoint(p) ? 'pin' : 'detail'}" data-id="${p.id}" data-uid="${s.uid}">${marked(s, j)}<span>${esc(p.name)}</span><small>${esc(s.completed && s.visitedAt ? visitTime(s) : s.time)}</small></button>`).join('')}</div>` : ''}
   <small>Positions indicatives. Les points proches sont décalés pour rendre leurs numéros lisibles. Vérifiez le guidage dans le GPS.</small>`;
   const rev = mapRevision;
   if (!window.L || loading) {
@@ -205,8 +206,8 @@ function loadLibrary() {
   const css = document.createElement('link'),
     script = document.createElement('script');
   css.rel = 'stylesheet';
-  css.href = './vendor/leaflet.css?v=5';
-  script.src = './vendor/leaflet.js?v=5';
+  css.href = './vendor/leaflet.css?v=6';
+  script.src = './vendor/leaflet.js?v=6';
   const ready = (file) =>
     new Promise((resolve, reject) => {
       file.onload = resolve;
@@ -294,8 +295,8 @@ function drawPins() {
     const marker = L.marker(coord, { icon, title, zIndexOffset: active ? 5000 : 1000, keyboard: true }).addTo(
       pointsLayer,
     );
-    marker.bindPopup(`<b>${esc(title)}</b><p>${esc(s?.time || p.zone)} · ${esc(stripped(p.address))}</p>
-    ${act('detail', 'Fiche', 'outline', attr('id', p.id))} ${s ? gps(p) : act('route-one', 'Itinéraire', 'ghost', attr('id', p.id))}`);
+    marker.bindPopup(`<b>${esc(title)}</b><p>${esc(s?.completed && s.visitedAt ? 'Faite à ' + visitTime(s) : s?.time || p.zone)} · ${esc(stripped(p.address))}</p>
+    ${act('detail', 'Fiche', 'outline', attr('id', p.id))} ${s ? visitButton(state.day, s) + gps(p) : act('route-one', 'Itinéraire', 'ghost', attr('id', p.id))}`);
     if (active && !state.single) focusMarker = marker;
   }
   if (state.gps)

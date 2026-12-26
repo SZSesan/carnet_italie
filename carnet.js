@@ -17,6 +17,7 @@ const CATS = {
 const labels = {
   agenda: 'Accueil',
   planner: 'Parcours',
+  journal: 'Mon journal',
   explore: 'Explorer',
   map: 'Carte',
   foods: 'Saveurs',
@@ -101,17 +102,17 @@ function parseBook(b) {
   const ids = new Set(original.map((p) => p.id)),
     seen = new Set();
   const custom = (b.custom || []).map((p) => {
-    if (!/^custom-[a-zA-Z0-9_-]+$/.test(p.id) || ids.has(p.id) || !p.name?.trim() || !p.address?.trim())
+    if (!/^custom-[a-zA-Z0-9_-]+$/.test(p.id) || ids.has(p.id) || !p.name?.trim())
       throw Error('Adresse non reconnue');
     ids.add(p.id);
     return {
       id: p.id,
       name: p.name.trim(),
-      address: p.address.trim(),
+      address: String(p.address || '').trim(),
       city: cities.slice(0, 3).includes(p.city) ? p.city : 'Trajet',
       cat: 'utility',
-      zone: 'Adresse personnelle',
-      desc: 'Ajoutée dans votre carnet.',
+      zone: p.address ? 'Adresse personnelle' : 'Lieu personnel',
+      desc: 'Ajouté dans votre carnet.',
       approx: !!p.approx,
       lat: withPoint(p) ? p.lat : null,
       lng: withPoint(p) ? p.lng : null,
@@ -131,6 +132,7 @@ function parseBook(b) {
         id: s.id,
         time: String(s.time ?? ''),
         note: String(s.note ?? ''),
+        ...visitFields(s, i),
         completed: !!(s.completed || s.archived),
         archived: !!s.archived,
       };
@@ -145,7 +147,7 @@ function loadBook(book) {
   BYID = Object.fromEntries(PLACES.map((p) => [p.id, p]));
 }
 function snapshot() {
-  return { version: 4, plan, custom, hidden: [...hidden], favs: [...favs] };
+  return { version: 5, plan, custom, hidden: [...hidden], favs: [...favs] };
 }
 function initBook() {
   const saved = read(KEY, null),
@@ -179,18 +181,20 @@ function warnStorage(msg) {
   $('#storageError').textContent = msg;
 }
 function persist() {
-  if (unwritable) return;
+  if (unwritable) return false;
   try {
     localStorage.setItem(KEY, JSON.stringify(snapshot()));
+    return true;
   } catch {
     warnStorage('Le navigateur ne permet pas la sauvegarde. Exportez votre programme avant de fermer.');
+    return false;
   }
 }
-function toast(msg, undo = null) {
+function toast(msg, undo = null, extra = '') {
   clearTimeout(toastTimer);
   const t = $('#toast');
   lastUndo = undo;
-  t.innerHTML = esc(msg) + (undo ? ' <button data-action="undo">Annuler</button>' : '');
+  t.innerHTML = esc(msg) + extra + (undo ? ' <button data-action="undo">Annuler</button>' : '');
   t.hidden = false;
   toastTimer = setTimeout(
     () => {
@@ -208,6 +212,7 @@ function showDialog(title, html) {
   document.body.classList.add('no-scroll');
 }
 function dismiss() {
+  if (!canCloseVisit()) return;
   modal.close();
   document.body.classList.remove('no-scroll');
 }
@@ -226,7 +231,10 @@ function setFragment(path) {
 }
 function nav(view, reset = true) {
   if (!Object.hasOwn(labels, view)) return;
-  if (modal.open) dismiss();
+  if (modal.open) {
+    dismiss();
+    if (modal.open) return;
+  }
   closeSheets();
   if (view === 'map' && reset) {
     state.mapDay = true;
@@ -250,17 +258,19 @@ function refresh() {
   const render = {
     agenda: home,
     planner: planner,
+    journal: renderJournal,
     explore: explore,
     map: renderMap,
     foods: renderFoods,
     favs: favorites,
   };
   render[state.view]?.();
+  renderThumbnails();
 }
-function changed(msg = '', undo = null) {
+function changed(msg = '', undo = null, extra = '') {
   persist();
   refresh();
-  if (msg) toast(msg, undo);
+  if (msg) toast(msg, undo, extra);
 }
 const opt = (value, text, selected) =>
   `<option value="${esc(value)}" ${value === selected ? 'selected' : ''}>${esc(text)}</option>`;
@@ -319,10 +329,11 @@ function home() {
   const filters = { todo: 'À faire', all: 'Toutes', done: 'Faites', archive: 'Archivées' };
   $('#homeFilters').innerHTML = `<div class="filter-pills">${Object.entries(filters)
     .map(([k, n]) => chip('filter', n, k, status === k))
-    .join('')}</div>`;
+    .join('')}</div>${journalTools(day)}`;
   $('#dayList').innerHTML =
     days.map((i) => homeDay(i, single)).join('') ||
     empty('Aucune journée dans cette sélection. ' + act('all-days', 'Tout le séjour'));
+  renderThumbnails();
 }
 function matchesStep(s, k) {
   return (
@@ -371,9 +382,10 @@ function stepRow(i, s, j, list = false) {
   return `<div class="stop ${s.completed ? 'done' : ''}">
   ${marked(s, j)}
   <div class="stoptext">
-   <div class="meta">${esc(s.time || 'Horaire libre')} · ${esc(list ? stripped(p.address) : p.zone)} ${s.archived ? ' · Archivée' : ''}</div>
+   <div class="meta">${stepSchedule(s)} · ${esc(list && p.address ? stripped(p.address) : p.zone)} ${s.archived ? ' · Archivée' : ''}</div>
    <button data-action="detail" data-id="${p.id}" class="stop-title">${esc(p.name)}</button>
    ${s.note ? `<p>${esc(s.note)}</p>` : ''}
+   ${visitSummary(i, s)}
    ${list ? `<div class="actions">${gps(p)} ${withPoint(p) ? act('pin', 'Sur la carte', 'outline', a) : ''} ${act('edit-step', 'Modifier', 'ghost', a)}</div>` : ''}
    ${s.completed ? act('archive-step', s.archived ? 'Désarchiver' : 'Archiver', 'ghost', a) : ''}
   </div>
@@ -390,7 +402,8 @@ function planner() {
   $('#plannerTools').innerHTML = `<div class="actions plan-actions">
   ${act('pick', '＋ Ajouter', 'primary', attr('day', i))} ${act('route-day', 'Carte', 'outline', attr('day', i))} ${act('list-day', 'Liste', 'outline', attr('day', i))}
   <select id="planMode" aria-label="Transport du jour">${choices(modes, mode)}</select></div>
-  <div class="row"><button class="text-btn" data-action="custom">＋ Adresse personnelle</button>${act('day-archive', archived ? 'Désarchiver' : 'Archiver le jour', 'ghost', attr('day', i))}</div>`;
+  <div class="row"><button class="text-btn" data-action="custom">＋ Lieu personnel</button>${act('day-archive', archived ? 'Désarchiver' : 'Archiver le jour', 'ghost', attr('day', i))}</div>
+  ${journalTools(i)}`;
   $('#plannerSteps').innerHTML =
     steps
       .map((s, j) => {
@@ -398,9 +411,10 @@ function planner() {
           a = attr('uid', s.uid) + ' ' + attr('day', i);
         return `<article class="box edit-row" id="step-${s.uid}">
     ${marked(s, j)}<div class="stoptext">
-     <div class="meta">${esc(s.time || 'Horaire libre')} · ${esc(p.city)}${s.archived ? ' · Archivée' : s.completed ? ' · Faite' : ''}</div>
+     <div class="meta">${stepSchedule(s)} · ${esc(p.city)}${s.archived ? ' · Archivée' : s.completed ? ' · Faite' : ''}</div>
      <button class="stop-title" data-action="detail" data-id="${p.id}">${esc(p.name)}</button>
      ${s.note ? `<p>${esc(s.note)}</p>` : ''}
+     ${visitSummary(i, s)}
     </div>
     <div class="move">
      <button class="square" data-action="up" ${a} aria-label="Monter l’étape ${j + 1}" ${j === 0 ? 'disabled' : ''}>↑</button>
@@ -432,7 +446,7 @@ function editStep(id, i = state.day, key = null) {
    <h3>${esc(p.name)}</h3>
    <label>Journée<select id="chooseDay">${dayChoices(i)}</select></label>
    <label>Position dans le parcours<select id="position">${positionOptions(i, at, key)}</select></label>
-   <label>Horaire<input id="stepTime" value="${esc(row?.time)}" placeholder="Ex. 10 h 30" maxlength="60"></label>
+   <label>Horaire prévu<input id="stepTime" value="${esc(row?.time)}" placeholder="Ex. 10 h 30" maxlength="60"></label>
    <label>Note<textarea id="stepNote" rows="3" placeholder="Réservation, spécialité à goûter…">${esc(row?.note)}</textarea></label>
    <button class="btn btn-primary">${row ? 'Enregistrer' : 'Ajouter l’étape'}</button>
    ${row ? '<button type="button" class="btn btn-outline" id="replacePlace">Remplacer par un autre lieu</button>' : ''}
@@ -464,6 +478,7 @@ function editStep(id, i = state.day, key = null) {
       note: $('#stepNote').value.trim(),
     };
     if (row) plan[i].steps.splice(at, 1);
+    if (dest !== i) moveVisitDate(step, dest);
     plan[dest].steps.splice(pos, 0, step);
     if (!row || dest !== i) {
       plan[dest].archived = false;
@@ -519,8 +534,12 @@ function pickPlace(id) {
     const target = plan[day],
       before = JSON.stringify(plan),
       old = d.steps.findIndex((s) => s.uid === key);
+    if (id !== d.steps[old].id && !confirmVisitLoss([d.steps[old]])) return;
     const [step] = d.steps.splice(old, 1);
-    if (id !== step.id) Object.assign(step, { id, note, completed: false, archived: false });
+    if (id !== step.id) {
+      retirePhotos(step.photoIds);
+      Object.assign(step, { id, note, completed: false, archived: false, ...visitFields({}, day) });
+    } else moveVisitDate(step, day);
     step.time = time;
     target.steps.splice(pos, 0, step);
     if (day !== i) {
@@ -545,11 +564,11 @@ function pickPlace(id) {
 }
 function customDialog() {
   showDialog(
-    'Adresse personnelle',
+    'Lieu personnel',
     `<form class="form" id="customForm">
-   <label>Nom du lieu<input id="pName" required maxlength="120" pattern=".*\\S.*"></label>
+   <label>Nom du lieu<input id="pName" required maxlength="160" pattern=".*\\S.*"></label>
    <label>Ville<select id="pCity">${[...cities.slice(0, 3), 'Trajet'].map((c) => opt(c, c === 'Trajet' ? 'Autre ville' : c, dayCity(state.day))).join('')}</select></label>
-   <label>Adresse complète<input id="pAddress" required maxlength="300" placeholder="Numéro, rue et ville" pattern=".*\\S.*"></label>
+   <label>Adresse facultative<input id="pAddress" maxlength="300" placeholder="Rue, quartier, ville…"></label>
    <label>Coordonnées GPS facultatives<input id="pCoord" placeholder="45.070, 7.684"></label>
    <small>Sans coordonnées, l’étape reste dans la liste avec le lien GPS. Aucun point fictif sur la carte.</small>
    <button class="btn btn-primary">Ajouter au ${DAYS[state.day].date}</button></form>`,
@@ -567,8 +586,8 @@ function customDialog() {
       address: $('#pAddress').value.trim(),
       city: $('#pCity').value,
       cat: 'utility',
-      zone: 'Adresse personnelle',
-      desc: 'Ajoutée dans votre carnet.',
+      zone: $('#pAddress').value.trim() ? 'Adresse personnelle' : 'Lieu personnel',
+      desc: 'Ajouté dans votre carnet.',
       lat: null,
       lng: null,
     };
@@ -587,7 +606,7 @@ function customDialog() {
     d.steps.push({ uid: uid(), id: p.id, time: '', note: '', completed: false, archived: false });
     d.archived = d.collapsed = false;
     dismiss();
-    changed('Adresse ajoutée en fin de parcours');
+    changed('Lieu ajouté en fin de parcours');
   };
   $('#pCoord').oninput = (e) => e.target.setCustomValidity('');
 }
@@ -607,13 +626,23 @@ function modifyStep(a, i, key) {
     return;
   }
   if (a === 'remove') {
+    if (!confirmVisitLoss([s])) return;
     steps.splice(j, 1);
+    retirePhotos(s.photoIds);
     changed('Étape retirée', () => steps.splice(j, 0, s));
     return;
   }
   const old = { ...s };
   if (a === 'check') {
+    if (!s.completed && tripDate(i) !== romeNow().slice(0, 10)) return visitDialog(i, key);
+    if (
+      s.completed &&
+      (s.comment || s.photoIds?.length) &&
+      !confirm('Remettre cette étape à faire ? Les photos et le commentaire resteront attachés à l’étape.')
+    )
+      return;
     s.completed = !s.completed;
+    s.visitedAt = s.completed ? romeNow() : '';
     s.archived = false;
   } else {
     s.archived = !s.archived;
@@ -622,12 +651,13 @@ function modifyStep(a, i, key) {
   changed(
     a === 'check'
       ? s.completed
-        ? 'Étape réalisée'
+        ? 'Faite à ' + visitTime(s)
         : 'Étape à faire'
       : s.archived
         ? 'Étape archivée'
         : 'Étape désarchivée',
-    () => Object.assign(s, old),
+    () => Object.assign(s, { visitedAt: '', ...old }),
+    a === 'check' && s.completed ? visitButton(i, s, true) : '',
   );
 }
 function changeDay(a, i) {
@@ -663,6 +693,8 @@ function changeDay(a, i) {
     )
   )
     return;
+  if (!confirmVisitLoss(d.steps)) return;
+  retirePhotos(photoKeys([d]));
   if (a === 'plan-clear') d.steps = [];
   else {
     plan[i] = factory(i);
@@ -889,6 +921,7 @@ function detail(id) {
   ${p.tip ? `<p class="tiny-alert">${esc(p.tip)}</p>` : ''}
   ${planned.length ? `<p class="meta">Au programme · ${planned.join(' / ')}</p>` : ''}
   <div class="actions">${act('add', '＋ Ajouter au parcours', 'primary', attrId)} ${act('fav', favs.has(id) ? '♥ Favori' : '♡ Favori', 'outline', attrId)}</div>
+  ${placeVisits(p)}
   ${placeReads(id)}
   <h3>Adresse et itinéraire</h3><p>${esc(p.address || p.name)}</p>
   <div class="actions">${gps(p)}
@@ -920,16 +953,15 @@ async function importBook(e) {
   input.value = '';
   try {
     const data = JSON.parse(await file.text());
-    if (![2, 4].includes(data.version)) throw Error();
+    if (![2, 4, 5].includes(data.version)) throw Error();
     const parsed = parseBook({ ...data, favs: data.favs || [...favs] });
-    if (!confirm('Remplacer les parcours et les préférences sur cet appareil avec cette sauvegarde ?'))
+    if (
+      !confirm(
+        'Remplacer les parcours, le journal, les photos et les préférences de ce navigateur par cette sauvegarde ?',
+      )
+    )
       return;
-    const old = JSON.stringify(snapshot());
-    loadBook(parsed);
-    unwritable = false;
-    $('#storageError')?.remove();
-    setDay(state.day);
-    changed('Programme importé', () => loadBook(parseBook(JSON.parse(old))));
+    await restoreVisits(parsed, data.media);
   } catch {
     alert('Sauvegarde incompatible ou incomplète. Le programme actuel est conservé.');
   }
@@ -1009,6 +1041,13 @@ function action(e) {
     return;
   }
   if (a === 'detail') return detail(id);
+  if (a === 'visit') return visitDialog(i, key, id);
+  if (a === 'photo') return openPhoto(key, Number(value));
+  if (a === 'journal-day') {
+    state.journalDay = value;
+    renderJournal();
+    return;
+  }
   if (a === 'edit-day') {
     setDay(i);
     nav('planner');
@@ -1027,8 +1066,7 @@ function action(e) {
     };
     return;
   }
-  if (a === 'plan-backup')
-    return downloadText('Carnet_Italie_Parcours.json', JSON.stringify(snapshot(), null, 2));
+  if (a === 'plan-backup') return exportVisits(b);
   if (a === 'plan-import') return $('#planImport').click();
   if (a === 'add') {
     const city = BYID[id].city;
@@ -1110,6 +1148,7 @@ function action(e) {
 }
 function startCarnet() {
   initBook();
+  setupJournal();
   state.mode = plan[state.day].mode;
   $('#planImport').addEventListener('change', importBook);
   document.addEventListener('click', action, true);

@@ -26,8 +26,9 @@
       onload="this.media='all'"
     />
 
-    <link rel="stylesheet" href="./base.css?v=5" />
-    <link rel="stylesheet" href="./carnet.css?v=5" />
+    <link rel="stylesheet" href="./base.css?v=6" />
+    <link rel="stylesheet" href="./carnet.css?v=6" />
+    <link rel="stylesheet" href="./journal.css?v=6" />
   </head>
   <body>
     <div class="app">
@@ -47,6 +48,7 @@
           <button class="nav-btn" data-view="map">
             <span class="nav-icon">🗺️</span> Carte &amp; trajets
           </button>
+          <button class="nav-btn" data-view="journal"><span class="nav-icon">📷</span> Mon journal</button>
           <button class="nav-btn" data-view="foods">
             <span class="nav-icon">🍫</span> Sp&eacute;cialit&eacute;s
           </button>
@@ -95,6 +97,7 @@
               </div>
             </div>
           </section>
+          <section id="page-journal" class="page" aria-label="Mon journal"></section>
           <section id="page-planner" class="page" aria-label="Composer mon parcours">
             <div id="plannerHead"></div>
             <div class="plan-layout">
@@ -115,8 +118,7 @@
                 <details class="box options">
                   <summary>Sauvegarde et transfert</summary>
                   <p>
-                    Les parcours, adresses personnelles et favoris restent sur ce navigateur. Transférez-les
-                    sur un autre appareil avec un fichier JSON.
+                    Parcours, photos, commentaires et favoris restent dans ce navigateur. Exportez régulièrement le fichier JSON pour les conserver ou les transférer. Gardez cette sauvegarde privée.
                   </p>
                   <div class="actions">
                     <button class="btn btn-outline" data-action="plan-backup">Exporter</button
@@ -411,6 +413,7 @@
       <h2>Mon carnet de voyage</h2>
       <p>Vos informations au bout des doigts.</p>
       <div class="sheet-links">
+        <button data-view="journal">📷 <span>Mon journal</span><span>›</span></button>
         <button data-view="favs">♡ <span>Mes favoris</span><span>›</span></button>
         <button data-view="foods">🍫 <span>Spécialités & gourmandises</span><span>›</span></button>
         <button data-view="practical">🚋 <span>Transports & infos pratiques</span><span>›</span></button>
@@ -456,13 +459,15 @@
       </header>
       <div id="modalBody"></div>
     </dialog>
+    <dialog id="viewer" aria-label="Photo de la visite"></dialog>
     <div id="toast" role="status" hidden></div>
     <noscript>Activez JavaScript pour ouvrir le carnet.</noscript>
-    <script src="./guide.js?v=5"></script>
-    <script src="./lectures.js?v=5"></script>
-    <script src="./outils.js?v=5"></script>
-    <script src="./carnet.js?v=5"></script>
-    <script src="./carte.js?v=5"></script>
+    <script src="./guide.js?v=6"></script>
+    <script src="./lectures.js?v=6"></script>
+    <script src="./outils.js?v=6"></script>
+    <script src="./carnet.js?v=6"></script>
+    <script src="./journal.js?v=6"></script>
+    <script src="./carte.js?v=6"></script>
     <script>
       startCarnet();
     </script>
